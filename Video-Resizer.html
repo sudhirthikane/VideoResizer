@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>9:16 Video Resizer</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#111;color:#eee;min-height:100vh;padding:24px 20px}
+h1{font-size:22px;font-weight:700;margin-bottom:4px}
+.sub{font-size:13px;color:#666;margin-bottom:24px}
+#dropArea{border:2px dashed #333;border-radius:14px;padding:60px 20px;text-align:center;cursor:pointer;background:#181818;transition:.2s;margin-bottom:20px;position:relative}
+#dropArea.over{border-color:#5b8af0;background:rgba(91,138,240,.05)}
+#dropArea input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#dropArea .ico{font-size:40px;margin-bottom:10px}
+#dropArea .ttl{font-size:15px;font-weight:600}
+#dropArea .ht{font-size:13px;color:#666;margin-top:6px}
+#editor{display:none}
+.controls{display:flex;flex-wrap:wrap;gap:14px;background:#181818;border:1px solid #222;border-radius:14px;padding:18px;margin-bottom:16px}
+.ctrl{display:flex;flex-direction:column;gap:6px;flex:1;min-width:160px}
+.ctrl label{font-size:11px;font-weight:700;color:#666;text-transform:uppercase;letter-spacing:.06em}
+.ctrl select{background:#222;border:1px solid #333;color:#eee;border-radius:8px;padding:9px 10px;font-size:13px;cursor:pointer;font-family:inherit;appearance:none}
+.ctrl select:focus{outline:none;border-color:#5b8af0}
+.color-row{display:flex;align-items:center;gap:8px}
+#bgColor{width:38px;height:34px;border:1px solid #333;border-radius:8px;cursor:pointer;background:#222;padding:2px}
+.swatches{display:flex;gap:5px}
+.sw{width:24px;height:24px;border-radius:6px;cursor:pointer;border:2px solid transparent;transition:.15s;flex-shrink:0}
+.sw:hover{transform:scale(1.15)}
+.sw.on{border-color:#5b8af0}
+.workspace{display:grid;grid-template-columns:1fr 285px;gap:16px}
+@media(max-width:760px){.workspace{grid-template-columns:1fr}}
+.card{background:#181818;border:1px solid #222;border-radius:14px;padding:16px}
+.card-title{font-size:11px;font-weight:700;color:#555;text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px}
+.checker{background:repeating-conic-gradient(#1d1d1d 0% 25%,#171717 25% 50%) 0 0/14px 14px;border-radius:8px;min-height:260px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#previewCanvas{display:block;max-width:100%;max-height:420px;border-radius:5px}
+.sidebar{display:flex;flex-direction:column;gap:14px}
+.meta-row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #1f1f1f}
+.meta-row:last-child{border-bottom:none}
+.mk{font-size:11px;color:#666}
+.mv{font-size:12px;font-weight:600;font-family:monospace;color:#bbb}
+.mv.blue{color:#5b8af0}
+#progWrap{display:none;margin-bottom:12px}
+.prog-track{height:6px;background:#222;border-radius:99px;overflow:hidden;margin:8px 0 5px}
+.prog-bar{height:100%;background:#5b8af0;border-radius:99px;width:0%;transition:width .3s}
+.prog-txt{font-size:11px;color:#777;font-family:monospace}
+#dlBox{display:none;background:#0f2a0f;border:1px solid #1a4a1a;border-radius:10px;padding:14px;margin-bottom:12px;text-align:center}
+#dlBox p{font-size:12px;color:#7fbe55;margin-bottom:10px;font-weight:600}
+#dlLink{display:inline-flex;align-items:center;gap:6px;background:#437a22;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:700;transition:.15s}
+#dlLink:hover{background:#376019}
+.alert{display:none;font-size:12px;padding:10px 12px;border-radius:8px;margin-bottom:10px;line-height:1.5}
+.alert.show{display:block}
+.err{background:rgba(220,80,80,.12);color:#e06060;border:1px solid rgba(220,80,80,.2)}
+.info{background:rgba(91,138,240,.1);color:#8bb4ff;border:1px solid rgba(91,138,240,.2)}
+.btn{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;padding:11px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;border:none;font-family:inherit;transition:.15s;margin-bottom:8px}
+.btn:last-child{margin-bottom:0}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-blue{background:#5b8af0;color:#fff}
+.btn-blue:hover:not(:disabled){background:#4070d0}
+.btn-grey{background:#222;color:#aaa;border:1px solid #2a2a2a}
+.btn-grey:hover:not(:disabled){background:#2a2a2a;color:#eee}
+</style>
+</head>
+<body>
+
+<h1>🎬 9:16 Video Resizer</h1>
+<p class="sub">Convert any video to vertical 9:16 — works offline, double-click to open</p>
+
+<div id="dropArea">
+  <input type="file" id="fileInput" accept="video/*" />
+  <div class="ico">📁</div>
+  <div class="ttl">Drop a video here or click to choose</div>
+  <div class="ht">MP4 · MOV · WebM · AVI — no upload, 100% private</div>
+</div>
+
+<div id="editor">
+  <div class="controls">
+    <div class="ctrl">
+      <label>Fit Mode</label>
+      <select id="fitMode">
+        <option value="crop">Crop (zoom &amp; center fill)</option>
+        <option value="pad">Letterbox (solid color bars)</option>
+        <option value="blur">Blur Pad (blurred background)</option>
+        <option value="stretch">Stretch (force fit)</option>
+      </select>
+    </div>
+    <div class="ctrl">
+      <label>Output Resolution</label>
+      <select id="outSize">
+        <option value="1080x1920">1080 × 1920 — Full HD</option>
+        <option value="720x1280">720 × 1280 — HD ✓ recommended</option>
+        <option value="540x960">540 × 960 — SD (fastest)</option>
+      </select>
+    </div>
+    <div class="ctrl">
+      <label>Background Color</label>
+      <div class="color-row">
+        <input type="color" id="bgColor" value="#000000">
+        <div class="swatches">
+          <div class="sw on" data-c="#000000" style="background:#000000"></div>
+          <div class="sw" data-c="#ffffff" style="background:#ffffff;border-color:#333"></div>
+          <div class="sw" data-c="#1a1a2e" style="background:#1a1a2e"></div>
+          <div class="sw" data-c="#5b8af0" style="background:#5b8af0"></div>
+          <div class="sw" data-c="#da7101" style="background:#da7101"></div>
+          <div class="sw" data-c="#437a22" style="background:#437a22"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <div class="card">
+      <div class="card-title" id="previewLabel">Preview — first frame</div>
+      <div class="checker">
+        <canvas id="previewCanvas"></canvas>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div class="card">
+        <div class="card-title">File Info</div>
+        <div class="meta-row"><span class="mk">Name</span><span class="mv" id="iName">—</span></div>
+        <div class="meta-row"><span class="mk">Size</span><span class="mv" id="iSize">—</span></div>
+        <div class="meta-row"><span class="mk">Dimensions</span><span class="mv" id="iDims">—</span></div>
+        <div class="meta-row"><span class="mk">Duration</span><span class="mv" id="iDur">—</span></div>
+        <div class="meta-row"><span class="mk">Source ratio</span><span class="mv" id="iRatio">—</span></div>
+        <div class="meta-row"><span class="mk">Output ratio</span><span class="mv blue">9 : 16</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Export</div>
+        <div class="alert info show" id="infoAlert">
+          ℹ️ Exports as <b>.webm</b>. Open in <b>Chrome</b> or <b>VLC</b> to play. For best results use 720p.
+        </div>
+        <div id="progWrap">
+          <div class="prog-track"><div class="prog-bar" id="progBar"></div></div>
+          <div class="prog-txt" id="progTxt">Preparing…</div>
+        </div>
+        <div id="dlBox">
+          <p>✅ Export complete!</p>
+          <a id="dlLink" href="#" download="output_9x16.webm">⬇️ Download 9:16 Video</a>
+        </div>
+        <div class="alert err" id="alertErr">❌ <span id="errTxt">Error occurred.</span></div>
+        <button class="btn btn-blue" id="exportBtn">⬇️ Export 9:16 Video</button>
+        <button class="btn btn-grey" id="resetBtn">↩ Load Another Video</button>
+      </div>
+
+      <div class="card" style="font-size:12px;color:#666;line-height:1.9">
+        <div class="card-title">Tips</div>
+        <b style="color:#888">Crop</b> — best for centered subjects (Reels/Shorts)<br>
+        <b style="color:#888">Blur Pad</b> — great for landscape videos<br>
+        <b style="color:#888">Slow machine?</b> — use 540×960 SD mode<br>
+        <b style="color:#888">Long video?</b> — keep tab active, don't minimize
+      </div>
+    </div>
+  </div>
+</div>
+
+<video id="vid" style="display:none" preload="auto" playsinline muted></video>
+
+<script>
+(function () {
+'use strict';
+
+var dropArea   = document.getElementById('dropArea');
+var fileInput  = document.getElementById('fileInput');
+var editor     = document.getElementById('editor');
+var vid        = document.getElementById('vid');
+var cvs        = document.getElementById('previewCanvas');
+var pCtx       = cvs.getContext('2d');
+var fitSel     = document.getElementById('fitMode');
+var outSel     = document.getElementById('outSize');
+var bgPick     = document.getElementById('bgColor');
+var exportBtn  = document.getElementById('exportBtn');
+var resetBtn   = document.getElementById('resetBtn');
+var progWrap   = document.getElementById('progWrap');
+var progBar    = document.getElementById('progBar');
+var progTxt    = document.getElementById('progTxt');
+var dlBox      = document.getElementById('dlBox');
+var dlLink     = document.getElementById('dlLink');
+var alertErr   = document.getElementById('alertErr');
+var errTxt     = document.getElementById('errTxt');
+var infoAlert  = document.getElementById('infoAlert');
+var previewLbl = document.getElementById('previewLabel');
+
+var currentFile  = null;
+var busy         = false;
+var sourceURL    = null;
+var downloadURL  = null;
+var exportCanvas = null;
+var exportCtx    = null;
+var rafHandle    = null;
+var recorder     = null;
+var finishing    = false; // guard so we only call stop() once
+
+/* ── drag & drop / file select ── */
+dropArea.addEventListener('dragover', function(e){
+  e.preventDefault(); dropArea.classList.add('over');
+});
+dropArea.addEventListener('dragleave', function(){
+  dropArea.classList.remove('over');
+});
+dropArea.addEventListener('drop', function(e){
+  e.preventDefault(); dropArea.classList.remove('over');
+  var f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('video/')) loadFile(f);
+  else showErr('Please drop a valid video file.');
+});
+fileInput.addEventListener('change', function(){
+  if (fileInput.files[0]) loadFile(fileInput.files[0]);
+});
+
+function loadFile(f){
+  currentFile = f;
+  if (sourceURL){ URL.revokeObjectURL(sourceURL); sourceURL = null; }
+  sourceURL = URL.createObjectURL(f);
+  vid.src = sourceURL;
+  vid.load();
+  vid.addEventListener('loadedmetadata', onMeta, { once: true });
+}
+
+function onMeta(){
+  var vw = vid.videoWidth, vh = vid.videoHeight;
+  document.getElementById('iName').textContent = trim(currentFile.name, 18);
+  document.getElementById('iSize').textContent = fmtSz(currentFile.size);
+  document.getElementById('iDims').textContent = vw + ' × ' + vh;
+  document.getElementById('iDur').textContent  = fmtDur(vid.duration);
+  var g = gcd(vw, vh);
+  document.getElementById('iRatio').textContent = (vw/g) + ':' + (vh/g);
+  dropArea.style.display = 'none';
+  editor.style.display   = 'block';
+  vid.muted = true;
+  vid.currentTime = Math.min(0.1, Math.max(0, vid.duration || 0));
+  vid.addEventListener('seeked', drawPreview, { once: true });
+}
+
+/* ── preview ── */
+fitSel.addEventListener('change', drawPreview);
+outSel.addEventListener('change', drawPreview);
+bgPick.addEventListener('input',  drawPreview);
+document.querySelectorAll('.sw').forEach(function(s){
+  s.addEventListener('click', function(){
+    if (busy) return;
+    document.querySelectorAll('.sw').forEach(function(x){ x.classList.remove('on'); });
+    s.classList.add('on');
+    bgPick.value = s.dataset.c;
+    drawPreview();
+  });
+});
+
+function drawPreview(){
+  if (!vid.videoWidth || busy) return;
+  var dim = getDim(), maxH = 420, maxW = 236;
+  var sc = Math.min(1, maxH / dim.h, maxW / dim.w);
+  var dW = Math.round(dim.w * sc), dH = Math.round(dim.h * sc);
+  cvs.width = dW; cvs.height = dH;
+  cvs.style.width = dW + 'px'; cvs.style.height = dH + 'px';
+  paintFrame(pCtx, vid, dW, dH);
+}
+
+function getDim(){
+  var p = outSel.value.split('x');
+  return { w: parseInt(p[0]), h: parseInt(p[1]) };
+}
+
+function paintFrame(c, src, W, H){
+  var vw = src.videoWidth, vh = src.videoHeight;
+  if (!vw || !vh) return;
+  var mode = fitSel.value, bg = bgPick.value;
+  c.clearRect(0, 0, W, H);
+  if (mode === 'crop') {
+    var s = Math.max(W/vw, H/vh);
+    c.drawImage(src, (W-vw*s)/2, (H-vh*s)/2, vw*s, vh*s);
+  } else if (mode === 'pad') {
+    c.fillStyle = bg; c.fillRect(0,0,W,H);
+    var s2 = Math.min(W/vw, H/vh);
+    c.drawImage(src, (W-vw*s2)/2, (H-vh*s2)/2, vw*s2, vh*s2);
+  } else if (mode === 'blur') {
+    c.fillStyle = bg; c.fillRect(0,0,W,H);
+    var sb = Math.max(W/vw, H/vh);
+    c.filter = 'blur(18px) brightness(0.5)';
+    c.drawImage(src, (W-vw*sb)/2, (H-vh*sb)/2, vw*sb, vh*sb);
+    c.filter = 'none';
+    var sf = Math.min(W/vw, H/vh);
+    c.drawImage(src, (W-vw*sf)/2, (H-vh*sf)/2, vw*sf, vh*sf);
+  } else {
+    c.drawImage(src, 0, 0, W, H);
+  }
+}
+
+/* ── EXPORT ── */
+exportBtn.addEventListener('click', function(){
+  if (busy || !currentFile) return;
+  startExport();
+});
+
+function finishExport(){
+  /* Guard: only run once even if called from both rAF loop and 'ended' event */
+  if (finishing) return;
+  finishing = true;
+
+  if (rafHandle){ cancelAnimationFrame(rafHandle); rafHandle = null; }
+  vid.pause();
+  setP(99, 'Finalising…');
+
+  /* Give MediaRecorder time to flush remaining buffered data */
+  setTimeout(function(){
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+  }, 600);
+}
+
+function startExport(){
+  busy      = true;
+  finishing = false;
+  exportBtn.disabled = true;
+  dlBox.style.display  = 'none';
+  alertErr.classList.remove('show');
+  infoAlert.classList.remove('show');
+  progWrap.style.display = 'block';
+  previewLbl.textContent = 'Exporting… (preview paused)';
+  setP(0, 'Preparing…');
+
+  if (typeof MediaRecorder === 'undefined'){
+    showErr('MediaRecorder not supported. Use Chrome or Edge.'); return;
+  }
+
+  var dim = getDim(), W = dim.w, H = dim.h;
+  var dur = vid.duration;
+
+  exportCanvas        = document.createElement('canvas');
+  exportCanvas.width  = W;
+  exportCanvas.height = H;
+  exportCtx = exportCanvas.getContext('2d', { alpha: false });
+
+  var mimes = [
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm;codecs=vp9',
+    'video/webm;codecs=vp8',
+    'video/webm'
+  ];
+  var mime = '';
+  for (var i = 0; i < mimes.length; i++){
+    try { if (MediaRecorder.isTypeSupported(mimes[i])){ mime = mimes[i]; break; } } catch(e){}
+  }
+  if (!mime){ showErr('No supported MIME type. Use Chrome or Edge.'); return; }
+
+  var stream;
+  try { stream = exportCanvas.captureStream(0); }
+  catch(e){ showErr('captureStream() failed: ' + e.message); return; }
+
+  /* Attach audio */
+  try {
+    if (vid.captureStream){
+      vid.captureStream().getAudioTracks().forEach(function(t){
+        stream.addTrack(t.clone());
+      });
+    }
+  } catch(e){}
+
+  var videoTrack = stream.getVideoTracks()[0];
+
+  var chunks = [];
+  try {
+    recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4000000 });
+  } catch(e){ showErr('MediaRecorder init failed: ' + e.message); return; }
+
+  recorder.ondataavailable = function(e){
+    if (e.data && e.data.size > 0) chunks.push(e.data);
+  };
+
+  recorder.onerror = function(e){
+    showErr('Recorder error: ' + (e.error ? e.error.message : 'unknown'));
+  };
+
+  recorder.onstop = function(){
+    if (chunks.length === 0){ showErr('No data captured. Try again.'); return; }
+    var blob = new Blob(chunks, { type: mime });
+    if (downloadURL){ URL.revokeObjectURL(downloadURL); downloadURL = null; }
+    downloadURL = URL.createObjectURL(blob);
+    var base = currentFile.name.replace(/[.][^.]+$/, '');
+    dlLink.href     = downloadURL;
+    dlLink.download = base + '_9x16.webm';
+    setP(100, 'Done ✓');
+    dlBox.style.display    = 'block';
+    progWrap.style.display = 'none';
+    previewLbl.textContent = 'Preview — first frame';
+    busy = false;
+    exportBtn.disabled = false;
+    drawPreview();
+  };
+
+  /* ── Safety net: 'ended' event on the video element ── */
+  vid.addEventListener('ended', function onEnded(){
+    vid.removeEventListener('ended', onEnded);
+    finishExport();
+  });
+
+  /* ── Safety net: hard timeout in case both rAF and 'ended' miss ── */
+  var hardTimeout = setTimeout(function(){
+    finishExport();
+  }, (dur + 5) * 1000);
+
+  recorder.start(250);
+  vid.muted = true;
+  vid.currentTime = 0;
+
+  var started = false;
+  vid.addEventListener('seeked', function onStartSeek(){
+    vid.removeEventListener('seeked', onStartSeek);
+    if (started) return;
+    started = true;
+    vid.play().then(function(){
+      scheduleFrame();
+    }).catch(function(e){
+      showErr('Playback failed: ' + e.message);
+      recorder.stop();
+    });
+  }, { once: true });
+
+  var lastProgUpdate = 0;
+
+  function scheduleFrame(){
+    if ('requestVideoFrameCallback' in vid){
+      vid.requestVideoFrameCallback(onFrame);
+    } else {
+      rafHandle = requestAnimationFrame(onFrame);
+    }
+  }
+
+  function onFrame(now){
+    if (finishing) return;
+
+    var ct  = vid.currentTime;
+    /* ── Primary end detection: time-based with 0.2s buffer ── */
+    var ended = vid.ended || ct >= dur - 0.2;
+
+    if (ended){
+      clearTimeout(hardTimeout);
+      finishExport();
+      return;
+    }
+
+    paintFrame(exportCtx, vid, W, H);
+    if (videoTrack && typeof videoTrack.requestFrame === 'function'){
+      videoTrack.requestFrame();
+    }
+
+    if (now - lastProgUpdate > 400){
+      var pct = Math.min(96, Math.round((ct / dur) * 100));
+      setP(pct, pct + '% — ' + fmtDur(ct) + ' / ' + fmtDur(dur));
+      lastProgUpdate = now;
+    }
+
+    scheduleFrame();
+  }
+}
+
+/* ── helpers ── */
+function setP(pct, lbl){
+  progBar.style.width = pct + '%';
+  progTxt.textContent = lbl;
+}
+
+function showErr(msg){
+  errTxt.textContent = msg;
+  alertErr.classList.add('show');
+  progWrap.style.display = 'none';
+  previewLbl.textContent = 'Preview — first frame';
+  busy = false;
+  finishing = false;
+  exportBtn.disabled = false;
+}
+
+resetBtn.addEventListener('click', function(){
+  if (busy) return;
+  finishing = true;
+  if (rafHandle){ cancelAnimationFrame(rafHandle); rafHandle = null; }
+  if (recorder && recorder.state !== 'inactive') recorder.stop();
+  currentFile = null;
+  if (sourceURL)  { URL.revokeObjectURL(sourceURL);   sourceURL = null; }
+  if (downloadURL){ URL.revokeObjectURL(downloadURL); downloadURL = null; }
+  vid.pause(); vid.src = '';
+  fileInput.value = '';
+  editor.style.display   = 'none';
+  dropArea.style.display = 'block';
+  dlBox.style.display    = 'none';
+  alertErr.classList.remove('show');
+  infoAlert.classList.add('show');
+  progWrap.style.display = 'none';
+  exportBtn.disabled = false;
+  busy = false;
+  finishing = false;
+  previewLbl.textContent = 'Preview — first frame';
+  ['iName','iSize','iDims','iDur','iRatio'].forEach(function(id){
+    document.getElementById(id).textContent = '—';
+  });
+});
+
+function gcd(a,b){ return b ? gcd(b, a % b) : a; }
+function trim(s,n){ return s.length > n ? s.slice(0,n-2) + '…' : s; }
+function fmtSz(b){
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(1) + ' MB';
+}
+function fmtDur(s){
+  var m = Math.floor(s/60), sec = Math.floor(s%60);
+  return m + ':' + (sec < 10 ? '0' : '') + sec;
+}
+
+})();
+</script>
+</body>
+</html>
